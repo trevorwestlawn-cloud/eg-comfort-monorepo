@@ -71,7 +71,8 @@ test("Get your price: one destination per market, carrying ?systems= and ?zip=",
     for (const m of html.matchAll(/href="([^"]*#cta)"/g)) assert.equal(`${f} ${m[1]}`, "public/terms.html https://egcomfort.com/#cta");
     for (const m of html.matchAll(/<a [^>]*href="([^"]+)"[^>]*>Get your price<\/a>/g)) assert.match(m[1], /^\/(las-vegas)?(\?[^#]*)?#price$/, `${f}: ${m[1]}`);
   }
-  assert.ok(read("src/SavingsEstimator.jsx").includes("`/?systems=${n}#price`"));
+  // The Savings Estimate links to the visitor's market with their system count (calcPriceHref).
+  assert.ok(read("src/SavingsEstimator.jsx").includes("calcPriceHref(market, systems)"));
   for (const n of [1, 2, 3, 4, 5]) assert.ok(read("public/pricing.html").includes(`href="/?systems=${n}#price"`), `/pricing systems=${n}`);
 });
 
@@ -95,7 +96,8 @@ function swap(file, saved) {
   const zone = i => (i < html.indexOf("</header>") ? "header" : html.lastIndexOf('<nav class="mbar"', i) > html.lastIndexOf("</nav>", i) ? "mbar" : "body");
   for (const m of html.matchAll(/<a ([^>]*)>([\s\S]*?)<\/a>/g)) {
     const attrs = Object.fromEntries([...m[1].matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(a => [a[1], a[2] ?? ""]));
-    anchors.push({ zone: zone(m.index), attrs, textContent: m[2].replace(/<[^>]+>/g, ""),
+    const span = html.lastIndexOf('<span class="calltext">', m.index);
+    anchors.push({ zone: zone(m.index), calltext: span >= 0 && html.indexOf("</span>", span) > m.index, attrs, textContent: m[2].replace(/<[^>]+>/g, ""),
       getAttribute(n) { return this.attrs[n] ?? null; }, setAttribute(n, v) { this.attrs[n] = v; }, hasAttribute(n) { return n in this.attrs; } });
   }
   const head = html.match(/<header([^>]*)>/)[1];
@@ -103,7 +105,7 @@ function swap(file, saved) {
   const document = {
     querySelector: q => (q === "header[data-shared]" && "data-shared" in hattrs ? { getAttribute: n => hattrs[n] ?? null } : null),
     querySelectorAll: q => {
-      if (q.startsWith("header a[href^=\"tel:\"]")) return anchors.filter(a => a.zone !== "body" && a.attrs.href?.startsWith("tel:"));
+      if (q.startsWith("header a[href^=\"tel:\"]")) return anchors.filter(a => (a.zone !== "body" && /^(tel|sms):/.test(a.attrs.href || "")) || a.calltext);
       if (q.startsWith("a[href^=\"/#price\"]")) return anchors.filter(a => /^\/(#price|\?)/.test(a.attrs.href || ""));
       return [];
     },
@@ -129,6 +131,11 @@ test("shared pages: site.js swaps phone and Get your price to Las Vegas for a sa
       assert.equal(a.attrs.href, `tel:${PHONE_NV_TEL}`, file);
       assert.ok(!a.textContent.includes(PHONE_DISPLAY), `${file}: ${a.textContent}`);
     }
+    // Text links (sticky bar, and the "call or text" lines on /results) follow too.
+    for (const a of nv.filter(a => (a.zone !== "body" || a.calltext) && a.attrs.href.startsWith("sms:"))) assert.equal(a.attrs.href, `sms:${PHONE_NV_TEL}`, file);
+    for (const a of nv.filter(a => a.calltext)) assert.ok(!a.textContent.includes(PHONE_DISPLAY) && a.attrs.href.endsWith(PHONE_NV_TEL), `${file}: ${a.textContent}`);
+    if (file !== "public/locations.html") assert.ok(nv.some(a => a.zone === "mbar" && a.attrs.href === `sms:${PHONE_NV_TEL}`), `${file}: sticky-bar Text`);
+    if (file === "public/results.html") assert.ok(nv.filter(a => a.calltext).length >= 6, "results call or text lines");
     for (const a of nv.filter(a => a.textContent === "Get your price" && !("data-loc" in a.attrs))) assert.equal(a.attrs.href, "/las-vegas#price", file);
     // The footer keeps both locations, each with its own phone.
     assert.ok(nv.some(a => a.zone === "body" && a.attrs.href === `tel:${PHONE_TEL}`), `${file}: footer Texas phone untouched`);

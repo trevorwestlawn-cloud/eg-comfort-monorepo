@@ -1,4 +1,4 @@
-// Shared behaviour for the static pages: compact menu, location selector, call-click analytics, footer year.
+// Shared behaviour for the static pages: compact menu, location selector, click analytics, footer year.
 (function () {
   var yr = document.getElementById("yr");
   if (yr) yr.textContent = new Date().getFullYear();
@@ -71,10 +71,29 @@
     try { localStorage.setItem("egc_market", a.getAttribute("data-loc")); } catch { /* storage off */ }
   });
 
-  // Vercel Web Analytics custom event for phone-number clicks.
+  // Vercel Web Analytics custom events, the same names as the React pages:
+  // call_click (tel:), text_click (sms:) and cta_click ("Get your price").
+  // location: the nearest data-track-loc (mobile_bar, cta_band, inline_*,
+  // faq_answer, form), else "header", else the section id, else "page".
+  var market = function () {
+    if (location.pathname.indexOf("/las-vegas") === 0) return "NV";
+    var saved = null;
+    try { saved = localStorage.getItem("egc_market"); } catch { saved = null; }
+    return document.querySelector("header[data-shared]") && saved === "NV" ? "NV" : "TX";
+  };
+  var where = function (a) {
+    var t = a.closest("[data-track-loc]");
+    if (t) return t.getAttribute("data-track-loc");
+    if (a.closest("header")) return "header";
+    var s = a.closest("section[id]");
+    return s ? s.id : "page";
+  };
   document.addEventListener("click", function (e) {
-    var a = e.target.closest && e.target.closest('a[href^="tel:"]');
-    if (a && window.va) window.va("event", { name: "call_click", data: { page: location.pathname, market: location.pathname.indexOf("/las-vegas") === 0 ? "NV" : "TX" } });
+    var a = e.target.closest && e.target.closest("a");
+    if (!a || !window.va) return;
+    var href = a.getAttribute("href") || "";
+    var name = href.indexOf("tel:") === 0 ? "call_click" : href.indexOf("sms:") === 0 ? "text_click" : /^Get your price$/i.test(a.textContent.trim()) ? "cta_click" : "";
+    if (name) window.va("event", { name: name, data: { page: location.pathname, market: market(), location: where(a) } });
   });
 })();
 
@@ -130,7 +149,7 @@
 // Pages both markets share (/results, /privacy, /terms, /hvac-partners,
 // /locations, 404: <header data-shared>). The HTML is Texas. When the
 // visitor's saved location (egc_market) is Las Vegas, the header, menu and
-// sticky-bar phone become the Las Vegas number and every "Get your price"
+// sticky-bar phone and text links become the Las Vegas number and every "Get your price"
 // link (/#price, /?systems=N#price) goes to /las-vegas#price instead. Links
 // tied to one location (data-loc, e.g. the /locations cards) and the footer's
 // list of both locations are left alone. Without JS, everything stays Texas.
@@ -141,8 +160,10 @@
   try { m = localStorage.getItem("egc_market"); } catch { m = null; }
   if (m !== "NV") return;
   var tel = h.getAttribute("data-nv-tel"), nv = h.getAttribute("data-nv-phone"), tx = h.getAttribute("data-tx-phone");
-  document.querySelectorAll('header a[href^="tel:"], .mbar a[href^="tel:"]').forEach(function (a) {
-    a.setAttribute("href", "tel:" + tel);
+  // Call and text links in the header, menu, sticky bar and the "call or
+  // text" lines (.calltext) in the page.
+  document.querySelectorAll('header a[href^="tel:"], header a[href^="sms:"], .mbar a[href^="tel:"], .mbar a[href^="sms:"], .calltext a').forEach(function (a) {
+    a.setAttribute("href", (a.getAttribute("href").indexOf("sms:") === 0 ? "sms:" : "tel:") + tel);
     if (tx && a.textContent.indexOf(tx) >= 0) a.textContent = a.textContent.replace(tx, nv);
   });
   document.querySelectorAll('a[href^="/#price"], a[href^="/?"]').forEach(function (a) {

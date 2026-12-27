@@ -22,8 +22,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { PHONE_DISPLAY, PHONE_TEL, PHONE_NV_DISPLAY, PHONE_NV_TEL, nvLicenseLine } from "../src/lib/business.js";
-import { NV_LIVE, MARKETS, MARKET_KEYS, LOCATIONS, ALL_LOCATIONS, LOCATIONS_URL, LOCATION_STORAGE_KEY, LEGAL, ALL_AREAS_LABEL, NOT_SURE_NV, SAME_PRICE_LINE, footerMarkets, priceUrl, showMarketLinks, nvPhoneNote, zipMarket, zipTxServed, zipLocation } from "../src/lib/market.js";
+import { PHONE_DISPLAY, PHONE_TEL, PHONE_NV_DISPLAY, PHONE_NV_TEL, nvLicenseLine, smsHref } from "../src/lib/business.js";
+import { NV_LIVE, FAQ_CTA, MARKETS, MARKET_KEYS, LOCATIONS, ALL_LOCATIONS, LOCATIONS_URL, LOCATION_STORAGE_KEY, LEGAL, ALL_AREAS_LABEL, NOT_SURE_NV, SAME_PRICE_LINE, footerMarkets, priceUrl, showMarketLinks, nvPhoneNote, zipMarket, zipTxServed, zipLocation } from "../src/lib/market.js";
 import { LOCATION_CSS, CHROME_CSS, PIN_PATH, PIN_DOT, CARET_PATH } from "../src/lib/locationSelect.js";
 import { FAQS_NV } from "../src/lib/faqNv.js";
 import { SITE, ROBOTS_NOINDEX, nvAreaServed, telSchema } from "../src/lib/pages.js";
@@ -108,6 +108,34 @@ ${rows}
 
 // Pages without a market of their own (/locations) use the Texas chrome.
 const chromeOf = mk => (mk === "NV" ? "NV" : "TX");
+
+// "Call or text (469) 863-6262": a call link, a text link and the number (a
+// call link too). Every <span class="calltext"> on a static page is rewritten
+// with the page's market phone (shared pages: Texas; site.js swaps it to Las
+// Vegas for a saved NV location). cap: "Call" at the start of a sentence.
+export function callText(phone, cap = true) {
+  return `<span class="calltext"><a href="tel:${phone.tel}">${cap ? "Call" : "call"}</a> or <a href="${smsHref(phone.tel)}">text</a> <a href="tel:${phone.tel}">${phone.display}</a></span>`;
+}
+// One-line inline CTA: a lead-in, "Get your price" (a text link) and call or text.
+export function inlineCta(lead, href, phone, loc) {
+  return `<p class="cta-inline" data-track-loc="inline_${loc}">${esc(lead)} <a href="${href}">Get your price</a> or ${callText(phone, false)}.</p>`;
+}
+// The CTA line at the end of an FAQ answer (FAQ_CTA in src/lib/market.js).
+export function faqCta(kind, href, phone) {
+  return `<p class="faq-cta" data-track-loc="faq_answer">${esc(FAQ_CTA[kind])} <a href="${href}">Get your price</a> or ${callText(phone, false)}.</p>`;
+}
+
+// Sticky bar on phones: Call | Text | the page's primary action (Get your
+// price; /hvac-partners keeps its own). Rewritten on every static page.
+export function mbar(mk, o = defaults(), primary = null) {
+  const M = MARKETS[chromeOf(mk)];
+  const { tel } = o.phones[chromeOf(mk)];
+  return `<nav class="mbar" aria-label="Call, text or book" data-track-loc="mobile_bar">
+  <a class="btn btn-g" href="tel:${tel}">Call</a>
+  <a class="btn btn-g" href="${smsHref(tel)}">Text</a>
+  ${primary || `<a class="btn btn-p" href="${M.priceHref}">Get your price</a>`}
+</nav>`;
+}
 
 export function header(cur, mk, o = defaults(), shared = false) {
   const M = MARKETS[chromeOf(mk)];
@@ -255,13 +283,24 @@ export function applyChrome(t, file, o = defaults()) {
   const cur = file === LOC_PAGE ? LOCATIONS_URL : nv ? NV_PAGES[file] : TX_PAGES[file];
   const mk = file === LOC_PAGE ? "ALL" : nv ? "NV" : "TX";
   let n1 = 0, n2 = 0;
-  t = t.replace(/^<header( data-shared[^>]*)?>\n[\s\S]*?^<\/header>/m, () => { n1++; return header(cur, mk, o, SHARED_PAGES.includes(file)); });
+  t = t.replace(/^<header( [^>]*)?>\n[\s\S]*?^<\/header>/m, () => { n1++; return header(cur, mk, o, SHARED_PAGES.includes(file)); });
   t = t.replace(/^<footer>\n[\s\S]*?^<\/footer>/m, () => { n2++; return footer(cur, mk, o); });
   if (n1 !== 1 || n2 !== 1) throw new Error(`${file}: header ${n1}, footer ${n2}`);
   for (const [k, make] of Object.entries(CHARTS)) {
     t = t.replace(new RegExp(`<!--CHART:${k}-->[\\s\\S]*?<!--/CHART-->`), () => `<!--CHART:${k}-->${make()}<!--/CHART-->`);
   }
   if (file === "public/results.html") t = resultsBar(t, o);
+  // Sticky bar, call/text links and click-tracking locations.
+  const phone = o.phones[chromeOf(mk)];
+  let n3 = 0;
+  t = t.replace(/<nav class="mbar"[^>]*>\n[\s\S]*?<\/nav>/, m => {
+    n3++;
+    const primary = m.match(/<a class="btn btn-p"[^>]*>[^<]*<\/a>/);
+    return mbar(mk, o, primary && !/>Get your price</.test(primary[0]) ? primary[0] : null);
+  });
+  if (n3 !== 1 && file !== LOC_PAGE) throw new Error(`${file}: mbar ${n3}`);
+  t = t.replace(/<span class="calltext">[\s\S]*?<\/span>/g, m => callText(phone, />Call<\/a>/.test(m)));
+  t = t.replace(/<div class="cta-band"(?! data-track-loc)/g, '<div class="cta-band" data-track-loc="cta_band"');
   // "Get your price" goes to the quick price check (/#price), never the form (#cta).
   return t.replace(/<a class="btn btn-p" href="\/#cta">Get your price<\/a>/g, '<a class="btn btn-p" href="/#price">Get your price</a>')
     .replace(/href="\/\?systems=(\d)#cta"/g, (m, n) => `href="${priceUrl("TX", { systems: n })}"`);
@@ -313,10 +352,7 @@ ${JSON.stringify({ "@context": "https://schema.org", "@graph": graph }, null, 2)
 `;
 }
 const nvTail = o => `
-<nav class="mbar" aria-label="Call or book">
-  <a class="btn btn-g" href="tel:${o.phones.NV.tel}">Call</a>
-  <a class="btn btn-p" href="/las-vegas#price">Get your price</a>
-</nav>
+${mbar("NV", o)}
 
 <footer>
 </footer>
@@ -326,7 +362,7 @@ const nvTail = o => `
 `;
 const ctaBand = o => `  <section>
     <div class="wrap">
-      <div class="cta-band">
+      <div class="cta-band" data-track-loc="cta_band">
         <h2>Get your price in seconds.</h2>
         <p class="muted" style="max-width:560px;margin:0 auto 24px">Tell us how many AC systems you have, send 4 photos, and we'll confirm your price on a quick call. Nobody comes to your home until you know the price. We reply within one business day.</p>
         <div class="row" style="justify-content:center">
@@ -415,6 +451,9 @@ ${rows}
         </div>
       </div>
     </div>
+    <div class="wrap">
+      ${inlineCta("Know your price before anyone visits:", "/las-vegas#price", o.phones.NV, "pricing_steps")}
+    </div>
   </section>
 
   <section>
@@ -462,7 +501,7 @@ export function nvFaqPage(o = defaults()) {
 
   <section style="padding-top:8px;border-top:0">
     <div class="wrap" style="max-width:820px">
-${FAQS_NV.map(f => `      <details id="${f.id}"><summary>${esc(f.q)}</summary><p>${answerHtml(f)}</p></details>`).join("\n")}
+${FAQS_NV.map((f, i) => `      <details id="${f.id}"><summary>${esc(f.q)}</summary><p>${answerHtml(f)}</p>${f.cta ? faqCta(f.cta, "/las-vegas#price", o.phones.NV) : ""}</details>${i === 2 ? `\n      ${inlineCta("Want your price now?", "/las-vegas#price", o.phones.NV, "faq_list")}` : ""}`).join("\n")}
     </div>
   </section>
 

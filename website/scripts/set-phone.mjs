@@ -12,6 +12,7 @@
 // the Nevada number differs from the Texas one.
 // All three formats the site uses are replaced:
 //   (469) 863-6262   469-863-6262   +14698636262
+// so tel:+1… and sms:+1… (text) links change together.
 // While the Nevada number is a placeholder equal to the Texas one, the two
 // scopes still never touch each other's files or lines.
 import { readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";

@@ -149,7 +149,7 @@ test("Nevada FAQ: every question and answer is on /las-vegas/faq, in order, in t
   const fp = ldBlocks(html).flatMap(flat).find(o => o["@type"] === "FAQPage");
   assert.deepEqual(fp.mainEntity.map(q => q.name), FAQS_NV.map(f => f.q));
   assert.deepEqual(fp.mainEntity.map(q => q.acceptedAnswer.text), FAQS_NV.map(f => f.a));
-  const shown = [...html.matchAll(/<details id="([^"]+)"><summary>([^<]+)<\/summary><p>([\s\S]*?)<\/p><\/details>/g)]
+  const shown = [...html.matchAll(/<details id="([^"]+)"><summary>([^<]+)<\/summary><p>([\s\S]*?)<\/p>(?:<p class="faq-cta"[^>]*>[\s\S]*?<\/p>)?<\/details>/g)]
     .map(m => [m[1], m[2], m[3].replace(/<[^>]+>/g, "").replace(/&amp;/g, "&")]);
   assert.deepEqual(shown, FAQS_NV.map(f => [f.id, f.q, f.a]));
   for (const q of FAQ_NV_HOME) assert.ok(FAQS_NV.some(f => f.q === q), q);

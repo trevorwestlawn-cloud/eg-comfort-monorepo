@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useImperativeHandle } from "react";
 import { track } from "@vercel/analytics";
 import { QUIZ, QUIZ_LENGTH_COPY, DIMENSIONS, DIM_LABELS, ENERGY_STAR_WORDING, quizResult, rangeLabel, SAMPLE_RESULT } from "./lib/quiz.js";
-import { MARKETS, MARKET_KEYS, LOCATIONS, LOCATIONS_URL, LOCATION_STORAGE_KEY, LEGAL, ALL_AREAS_LABEL, NOT_SURE_NV, NV_LIVE, marketOf, zipNote, showMarketLinks, footerMarkets, nvPhoneNote } from "./lib/market.js";
+import { MARKETS, MARKET_KEYS, LOCATIONS, LOCATIONS_URL, LOCATION_STORAGE_KEY, LEGAL, ALL_AREAS_LABEL, NOT_SURE_NV, NV_LIVE, FAQ_CTA, marketOf, zipNote, showMarketLinks, footerMarkets, nvPhoneNote, browserMarket } from "./lib/market.js";
 import { LOCATION_CSS, CHROME_CSS, PIN_PATH, PIN_DOT, CARET_PATH } from "./lib/locationSelect.js";
 import { nvLicenseLine } from "./lib/business.js";
 import { PRICE_FIRST, PRICE_EXTRA, AC_SYSTEM_CHOICES, priceFor, systemsCount, priceLine, quotedPrice, prefillFromSearch, prefillSearch, validateLead, firstInvalid, mapApiErrors, MESSAGES, photoMailto, PHONE_PATTERN, ZIP_PATTERN } from "./lib/leadForm.js";
@@ -107,7 +107,6 @@ const Icon = ({ name, style = {} }) => (
 // on the Nevada pages) from every page. On the landing page itself it scrolls
 // there instead of reloading; once a lead is sent the price check is gone, so
 // it scrolls to the form (#cta).
-const PRICE_HREF = MARKETS.TX.priceHref;
 const goToPrice = e => {
   const id = document.getElementById("price") ? "price" : "cta";
   if (!document.getElementById(id)) return;
@@ -118,6 +117,23 @@ const ctaProps = (home, market = "TX") => {
   const href = MARKETS[marketOf(market)].priceHref;
   return home ? { href, onClick: goToPrice } : { href };
 };
+
+// "Call or text (xxx) xxx-xxxx" in the market's number: a call link, a text
+// link (sms:, both lines take texts) and the number itself (a call link).
+// Same wording and links as callText() on the static pages.
+const CallText = ({ market = "TX", cap = true }) => {
+  const M = MARKETS[marketOf(market)];
+  return (
+    <span className="eg-calltext"><a href={`tel:${M.phoneTel}`}>{cap ? "Call" : "call"}</a> or <a href={M.phoneSms}>text</a> <a href={`tel:${M.phoneTel}`}>{M.phoneDisplay}</a></span>
+  );
+};
+// One-line CTA between long sections: a lead-in, "Get your price" as a text
+// link (one primary button per screen) and call or text.
+const InlineCta = ({ lead, market = "TX", home = true, loc, style }) => (
+  <p className="eg-inline-cta" data-track-loc={`inline_${loc}`} style={style}>
+    {lead} <a {...ctaProps(home, market)}>Get your price</a> or <CallText market={market} cap={false} />.
+  </p>
+);
 
 const reduceMotion = () => typeof window !== "undefined" && Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 
@@ -400,7 +416,7 @@ function Hero({ market = "TX" }) {
           <p className="eg-hero-price">{HERO_PRICE}</p>
           <div className="eg-hero-ctas">
             <BtnPrimary {...ctaProps(true, M.key)}>Get your price</BtnPrimary>
-            <BtnGhost href={`tel:${M.phoneTel}`} className="eg-hero-call">Call {M.phoneDisplay}</BtnGhost>
+            <p className="eg-hero-call"><CallText market={M.key} /></p>
           </div>
           {nv && <PhoneNote style={{ maxWidth: 520, marginTop: 10 }} />}
 
@@ -429,7 +445,8 @@ function Hero({ market = "TX" }) {
         .eg-hero-p{font-size:1.1rem;color:${C.muted};line-height:1.75;max-width:540px;margin-bottom:28px}
         .eg-hero-p strong{color:${C.text};font-weight:600}
         .eg-hero-price{font-size:18px;font-weight:700;line-height:1.4;color:${C.text};margin:0 0 16px}
-        .eg-hero-ctas{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+        .eg-hero-ctas{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+        .eg-hero-call{margin:0;font-size:15.5px;color:${C.muted}}
         .eg-narrow{display:none}
         .eg-hero-proof{display:block;margin-top:18px;text-decoration:none;color:${C.muted};font-size:14.5px;line-height:1.45}
         .eg-hero-proof strong{color:${C.limeLight}}
@@ -440,7 +457,7 @@ function Hero({ market = "TX" }) {
           .eg-hero-inner>div:first-child{display:flex;flex-direction:column}
           .eg-hero-nv{order:1;margin:20px 0 0!important}
           .eg-hero-ctas{flex-direction:column;align-items:stretch;gap:4px}
-          .eg-hero-ctas a.eg-hero-call{border:0!important;padding:10px 0!important;color:${C.sky}!important;font-size:15.5px}
+          .eg-hero-call{text-align:center}
         }
         @media(max-width:479px){.eg-wide{display:none}.eg-narrow{display:inline}}
         .eg-marquee{position:relative;background:linear-gradient(160deg,rgba(22,28,39,.95),rgba(26,34,53,.95));border:1.5px solid rgba(132,204,22,.55);border-radius:22px;padding:28px 28px 22px;box-shadow:0 0 0 6px rgba(132,204,22,.06),0 0 70px rgba(56,189,248,.18),0 0 40px rgba(132,204,22,.12)}
@@ -720,6 +737,7 @@ function Results({ market = "TX" }) {
             <p style={{ fontSize: 12, color: C.faint, lineHeight: 1.6, margin: "10px 0 0" }}>{CASE_STUDY_HOME} One home. Leakage is measured; bills are observed and have several causes. {nv ? "Las Vegas homes use more cooling and less heating than this one, so your mix of gas and electric savings will differ. " : ""}Your results will vary; we don't promise a savings amount.</p>
           </div>
         </div>
+        <InlineCta lead="Want this measured in your home?" market={market} loc="results" />
       </div>
       <style>{`.eg-results-grid{display:grid;gap:28px;align-items:start}.eg-results-grid>*{min-width:0}@media(min-width:900px){.eg-results-grid{grid-template-columns:1fr 1fr;gap:48px}}.eg-homecase{grid-template-columns:1fr 1fr}`}</style>
     </section>
@@ -752,6 +770,7 @@ function Trust({ market = "TX" }) {
           New to the Las Vegas Valley, same setup as Texas: same price, Aeroseal-certified technicians from our partner Aeroseal dealer, and the same before-and-after test and written report. All the work happens inside your ducts, so nothing on the outside of your home changes.
         </p>}
         <IconGrid items={pillars} />
+        <InlineCta lead="See what sealing costs for your home:" market={market} loc="trust" />
       </div>
     </section>
   );
@@ -801,7 +820,18 @@ function ScoreHeading({ page, children }) {
   return page ? <h1 style={style}>{children}</h1> : <h2 style={style}>{children}</h2>;
 }
 
+// The visitor's market for the calculators' "Get your price" (?market=,
+// a visit from /las-vegas, the saved location; Texas by default). Read after
+// the first render, so the prerendered HTML (Texas) hydrates cleanly.
+function useVisitorMarket() {
+  const [market, setMarket] = useState("TX");
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only value, read once after hydration
+  useEffect(() => { setMarket(browserMarket()); }, []);
+  return market;
+}
+
 function ScoreTool({ page = false }) {
+  const market = useVisitorMarket();
   const empty = () => QUIZ.map(() => null);
   const [step, setStep]       = useState(0);
   const [answers, setAnswers] = useState(empty);
@@ -995,7 +1025,7 @@ function ScoreTool({ page = false }) {
                     ))}
                   </div>
 
-                  <BtnPrimary {...ctaProps(!page)} style={{ width: "100%", justifyContent: "center", marginBottom: 8 }}>Get your price</BtnPrimary>
+                  <div data-track-loc="quiz_result"><BtnPrimary {...ctaProps(!page, market)} style={{ width: "100%", justifyContent: "center", marginBottom: 8 }}>Get your price</BtnPrimary></div>
                   <button onClick={reset} style={{ width: "100%", background: "none", border: "none", cursor: "pointer", color: C.faint, fontSize: 13, fontFamily: "inherit", padding: "8px 0" }}>Retake quiz</button>
                 </div>
               )}
@@ -1019,17 +1049,17 @@ function ScoreTool({ page = false }) {
 // FAQ_HOME subset. Keep the warranty wording identical on /faq, /pricing, the
 // Aeroseal page and llms.txt (public/), and WARRANTY_BULLET below.
 const FAQS = [
-    { q: "What is the first step?", a: `Get your price: tell us your ZIP and how many AC systems you have. Then send 4 photos (the indoor unit (furnace or air handler), the return grille where the filter goes, the outdoor unit label and the attic ducts (only if you can safely reach them)) and we'll go over them on a quick 15-minute call. Nobody comes to your home until you know the price. Not sure yet? Take the Home Efficiency Score (${QUIZ_LENGTH_COPY}).` },
+    { q: "What is the first step?", cta: "start", a: `Get your price: tell us your ZIP and how many AC systems you have. Then send 4 photos (the indoor unit (furnace or air handler), the return grille where the filter goes, the outdoor unit label and the attic ducts (only if you can safely reach them)) and we'll go over them on a quick 15-minute call. Nobody comes to your home until you know the price. Not sure yet? Take the Home Efficiency Score (${QUIZ_LENGTH_COPY}).` },
     { q: "Is there a warranty?", a: "Yes. Aeroseal's 10-year limited warranty on the seal in residential duct systems is passed on to you. It covers the seal itself. It doesn't cover later damage to the ducts or ductwork that's changed or replaced after sealing. Ask us for a copy of the warranty terms before you book; you also get them with your report." },
-    { q: "Will sealing fix my hot upstairs room?", a: "Sometimes, and we'll tell you which before you pay anything. If that room's ducts leak or come apart in the attic, sealing gets more of the cooled air to the room, and the before and after test shows the change. If the cause is attic insulation, sun on west-facing windows or a duct too small for the room, sealing alone won't fix it, and we'll say so on the call. Tell us which room it is when you send your photos." },
+    { q: "Will sealing fix my hot upstairs room?", cta: "fit", a: "Sometimes, and we'll tell you which before you pay anything. If that room's ducts leak or come apart in the attic, sealing gets more of the cooled air to the room, and the before and after test shows the change. If the cause is attic insulation, sun on west-facing windows or a duct too small for the room, sealing alone won't fix it, and we'll say so on the call. Tell us which room it is when you send your photos." },
     { q: "Who does the sealing?", a: "Aeroseal-certified technicians, either from one of Aeroseal's own service branches or from an authorized Aeroseal dealer we partner with in your area. EG Comfort sells and manages your project from your first photo to your final report, and you work with us, and pay us, start to finish. We'll tell you who's coming before sealing day." },
     { q: "Is this just another HVAC sales pitch?", a: "No. We focus on ducts. We don't sell, install or service HVAC equipment, so we have no reason to push a new system. We get your ducts sealed with Aeroseal, and we add cleaning or attic insulation only when your home needs it." },
-    { q: "How does Aeroseal duct sealing work?", a: "Aeroseal-certified technicians cover your vents, protect the furnace, coil and blower, then pressurize the duct system and inject a sealant mist. It sticks only where air escapes, building up until the leaks close, including leaks no one can see or reach. They re-test, and you get a written before-and-after report." },
-    { q: "What does it cost?", a: `Aeroseal duct sealing is ${PRICE_LINE} system in the same home. So 1 system is $3,250, 2 are $3,750 and 3 are $4,250. Your price is confirmed on a quick call after we see your photos. It only changes if your photos show your ducts need a repair or cleaning first (quoted separately, before any work), or your home has 5 or more systems. The price we confirm on the call is the price you pay.` },
+    { q: "How does Aeroseal duct sealing work?", cta: "start", a: "Aeroseal-certified technicians cover your vents, protect the furnace, coil and blower, then pressurize the duct system and inject a sealant mist. It sticks only where air escapes, building up until the leaks close, including leaks no one can see or reach. They re-test, and you get a written before-and-after report." },
+    { q: "What does it cost?", cta: "price", a: `Aeroseal duct sealing is ${PRICE_LINE} system in the same home. So 1 system is $3,250, 2 are $3,750 and 3 are $4,250. Your price is confirmed on a quick call after we see your photos. It only changes if your photos show your ducts need a repair or cleaning first (quoted separately, before any work), or your home has 5 or more systems. The price we confirm on the call is the price you pay.` },
     { q: "Is the sealant safe, and how long does it take?", a: "The sealant is water-based and cures in place inside the ducts. Most homes are done in one day." },
     { q: "What if my ducts are crushed or disconnected?", a: "Aeroseal seals holes and gaps up to about 5/8 inch; it can't reconnect a duct. If your photos show damage, a licensed HVAC contractor (yours, or one we refer) repairs it before sealing." },
-    { q: "Do I need a new HVAC unit?", a: "Not necessarily, and either way it's not something we sell. In many DFW homes leaky attic ducts are a big part of the problem. Your photos, and the leakage test on sealing day, show whether yours are." },
-    { q: "Who is this for?", a: "Homeowners dealing with hot and cold rooms, high bills, excessive dust, a system that runs constantly, or a house that just never feels right, no matter when the equipment was last replaced." },
+    { q: "Do I need a new HVAC unit?", cta: "fit", a: "Not necessarily, and either way it's not something we sell. In many DFW homes leaky attic ducts are a big part of the problem. Your photos, and the leakage test on sealing day, show whether yours are." },
+    { q: "Who is this for?", cta: "fit", a: "Homeowners dealing with hot and cold rooms, high bills, excessive dust, a system that runs constantly, or a house that just never feels right, no matter when the equipment was last replaced." },
     { q: "Do you work on commercial buildings?", a: "Not today; we're residential only. HVAC contractors, see our partner program.", link: ["partner program", "/hvac-partners"] },
     // OWNER-APPROVAL: FAQs on payment timing, lead time, sealing-day logistics, ducts that test tight and
     // "why not call Aeroseal directly" need owner/Aeroseal/legal answers before they can be added (audit §5 P1 #9).
@@ -1050,7 +1080,7 @@ function FAQ({ market = "TX" }) {
           Common questions.
         </h2>
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          {faqs.map(({ q, a, link }, i) => (
+          {faqs.map(({ q, a, link, cta }, i) => (
             <div key={q} style={{ background: C.surface, border: `1px solid ${open === i ? C.borderGlow : C.border}`, borderRadius: 16, overflow: "hidden", transition: "border-color 0.2s" }}>
               <button onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} aria-controls={`faq-a-${i}`}
                 style={{ width: "100%", background: "none", border: "none", cursor: "pointer", padding: "20px 24px", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, fontFamily: "inherit" }}>
@@ -1061,6 +1091,7 @@ function FAQ({ market = "TX" }) {
                 <p style={{ color: C.muted, fontSize: 14, lineHeight: 1.75, margin: 0 }}>
                   {link ? <>{a.slice(0, a.indexOf(link[0]))}<a href={link[1]} style={{ color: C.sky }}>{link[0]}</a>{a.slice(a.indexOf(link[0]) + link[0].length)}</> : a}
                 </p>
+                {cta && <p className="eg-faq-cta" data-track-loc="faq_answer">{FAQ_CTA[cta]} <a {...ctaProps(true, market)}>Get your price</a> or <CallText market={market} cap={false} />.</p>}
               </div>
             </div>
           ))}
@@ -1511,9 +1542,12 @@ function LeadForm({ ref, restored, onStage, market = "TX" }) {
           Email my photos
         </a>
         <p style={{ color: C.muted, fontSize: 13.5, lineHeight: 1.6, margin: "12px 0 0" }}>
-          Can't get one? Send what you have and we'll help on the call. Photos go to <a href="mailto:admin@egcomfort.com" style={{ color: C.sky }}>admin@egcomfort.com</a>.
+          Photos go to <a href="mailto:admin@egcomfort.com" style={{ color: C.sky }}>admin@egcomfort.com</a>.
         </p>
         </>}
+        <p className="eg-photo-help" data-track-loc="photo_step">
+          Can't get an attic photo? Send what you can, or <a href={`tel:${M.phoneTel}`}>call</a> or <a href={M.phoneSms}>text</a> us.
+        </p>
         {/* OWNER-APPROVAL: "within one business day" repeats the reply time the form already promised; confirm it also covers setting up the call. */}
         <p style={{ color: C.muted, fontSize: 13.5, lineHeight: 1.6, margin: "8px 0 0" }}>
           We reply within one business day, then confirm everything on a quick 15-minute call.
@@ -1650,6 +1684,7 @@ function LeadForm({ ref, restored, onStage, market = "TX" }) {
       }}>
         {status === "submitting" ? "Sending…" : "Start my photo review"}
       </button>
+      <p className="eg-form-talk" data-track-loc="form">Prefer to talk? <CallText market={M.key} /></p>
       {/* OWNER-APPROVAL: "one business day" reply time is an owner commitment carried over from the existing form copy. */}
       <div style={{ fontSize: 12.5, color: C.faint, textAlign: "center", marginTop: -6 }}>No visit, no obligation. We reply within one business day.</div>
     </form>
@@ -1779,10 +1814,10 @@ function CTA({ formRef, restored, onStage, market = "TX" }) {
             </div>
 
             <div className="eg-cta-talk" style={{ borderTop: `1px solid ${C.border}`, paddingTop: 24 }}>
-              <div style={{ fontSize: 14, fontWeight: 600, color: C.faint, marginBottom: 10 }}>Prefer to talk?</div>
-              <a href={`tel:${M.phoneTel}`} style={{ color: C.text, fontSize: 20, fontWeight: 700, textDecoration: "none", display: "block", marginBottom: 4 }}>{M.phoneDisplay}</a>
-              {M.key === "NV" && <PhoneNote style={{ marginBottom: 6 }} />}
-              <a href="mailto:admin@egcomfort.com" style={{ color: C.muted, fontSize: 14, textDecoration: "none" }}>admin@egcomfort.com</a>
+              {/* Call and text sit under the form's submit button at every width. */}
+              <div style={{ fontSize: 14, fontWeight: 600, color: C.faint, marginBottom: 10 }}>Prefer email?</div>
+              <a href="mailto:admin@egcomfort.com" style={{ color: C.text, fontSize: 17, fontWeight: 700, textDecoration: "none", display: "block", marginBottom: 4 }}>admin@egcomfort.com</a>
+              {M.key === "NV" && <PhoneNote style={{ marginTop: 6 }} />}
             </div>
           </div>
 
@@ -1855,7 +1890,7 @@ function Footer({ current = "", market = "TX" }) {
 // Where a click happened, for analytics: an explicit data-track-loc, else the
 // enclosing section's id. Never includes anything the visitor typed.
 function trackLocation(el) {
-  return el.closest("[data-track-loc]")?.dataset.trackLoc || el.closest("section[id]")?.id || "page";
+  return el.closest("[data-track-loc]")?.dataset.trackLoc || (el.closest("header") ? "header" : "") || el.closest("section[id]")?.id || "page";
 }
 
 // Homepage section styles. One card style (16px radius, 1px border), one icon
@@ -1917,10 +1952,19 @@ const HOME_CSS = `
   .eg-path-cost small{display:block;font-size:13px;font-weight:500;color:${C.faint}}
   .eg-notes{margin-top:14px;font-size:12px;color:${C.faint};line-height:1.6;max-width:900px}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .eg-calltext a{color:${C.sky};font-weight:700;text-decoration:none;display:inline-block;padding:8px 0}
+  .eg-calltext a:hover{text-decoration:underline}
+  .eg-inline-cta{margin:32px 0 0;font-size:16px;line-height:1.6;color:#cbd5e1}
+  .eg-inline-cta>a,.eg-faq-cta>a{color:${C.sky};font-weight:700}
+  .eg-faq-cta{margin:10px 0 0;font-size:14px;line-height:1.6;color:#cbd5e1}
+  .eg-form-talk{margin:-4px 0 0;text-align:center;font-size:14.5px;color:${C.muted}}
+  .eg-form-talk .eg-calltext{white-space:nowrap}
+  .eg-photo-help{color:${C.muted};font-size:13.5px;line-height:1.6;margin:12px 0 0}
+  .eg-photo-help a{color:${C.sky};font-weight:600}
 `;
 
 // Shared frame for the React pages: global styles, skip link, header, sticky
-// mobile bar, footer and click analytics. mbar: "lead" (Call + Get your price),
+// mobile bar, footer and click analytics. mbar: "lead" (Call, Text, Get your price),
 // "photos" (Call + Send photos) or "done" (hidden).
 // current: this page's path, for aria-current in the menu and footer.
 function Shell({ home, current = "", mbar = "lead", market = "TX", children }) {
@@ -1941,12 +1985,13 @@ function Shell({ home, current = "", mbar = "lead", market = "TX", children }) {
     return () => { io.disconnect(); setCtaInView(false); };
   }, [mbar]);
 
-  // Analytics: phone taps and "Get your price" clicks anywhere on the page.
+  // Analytics: phone taps, text taps and "Get your price" clicks anywhere on the page.
   useEffect(() => {
     const onClick = e => {
       const el = e.target.closest?.("a, button");
       if (!el) return;
       if (el.matches('a[href^="tel:"]')) { track("call_click", { location: trackLocation(el), market: M.key }); return; }
+      if (el.matches('a[href^="sms:"]')) { track("text_click", { location: trackLocation(el), market: M.key }); return; }
       if (/^Get your price$/i.test(el.textContent.trim())) track("cta_click", { location: trackLocation(el), market: M.key });
     };
     document.addEventListener("click", onClick, true);
@@ -1970,7 +2015,7 @@ function Shell({ home, current = "", mbar = "lead", market = "TX", children }) {
           main > section:not(#hero) { padding-top: 48px !important; padding-bottom: 48px !important; }
         }
         @media (max-width: 1023px) {
-          .eg-mbar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 90;
+          .eg-mbar { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; position: fixed; left: 0; right: 0; bottom: 0; z-index: 90;
             padding: 10px 16px calc(10px + env(safe-area-inset-bottom)); background: rgba(13,17,23,0.93); backdrop-filter: blur(8px); border-top: 1px solid rgba(255,255,255,0.08); }
           .eg-mbar a { display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 12px; font-weight: 700; font-size: 15px; text-decoration: none; }
           .eg-root { padding-bottom: 72px; }
@@ -1987,8 +2032,9 @@ function Shell({ home, current = "", mbar = "lead", market = "TX", children }) {
       <a href="#main" className="eg-skip">Skip to content</a>
       <Header home={home} current={current} market={M.key} />
       {mbar !== "done" && (
-        <nav className={ctaInView ? "eg-mbar eg-mbar-off" : "eg-mbar"} aria-label={mbar === "photos" ? "Call or send photos" : "Call or book"} data-track-loc="mobile_bar" aria-hidden={ctaInView || undefined} inert={ctaInView || undefined}>
+        <nav className={ctaInView ? "eg-mbar eg-mbar-off" : "eg-mbar"} aria-label={mbar === "photos" ? "Call, text or send photos" : "Call, text or book"} data-track-loc="mobile_bar" aria-hidden={ctaInView || undefined} inert={ctaInView || undefined}>
           <a href={`tel:${M.phoneTel}`} style={{ border: `1px solid ${C.border}`, color: C.text }}>Call</a>
+          <a href={M.phoneSms} style={{ border: `1px solid ${C.border}`, color: C.text }}>Text</a>
           {mbar === "photos"
             ? <a href="#eg-photos" style={{ background: C.grad, color: "#0d1117" }}>Send photos</a>
             : <a {...ctaProps(home, M.key)} style={{ background: C.grad, color: "#0d1117" }}>Get your price</a>}
@@ -2071,6 +2117,7 @@ function LandingPage({ market }) {
 // /home-efficiency-score: the quiz on its own page (prerendered to
 // dist/home-efficiency-score.html; head tags from src/lib/pages.js).
 export function ScorePage() {
+  const market = useVisitorMarket();
   return (
     <Shell home={false} current="/home-efficiency-score">
       <ScoreTool page />
@@ -2081,7 +2128,7 @@ export function ScorePage() {
             The score is a rough guide. Aeroseal duct sealing is {PRICE_LINE}, with leakage measured before and after and a written report. Get your price, send 4 photos, and we confirm everything on a quick 15-minute call. Nobody visits until you know the price.
           </p>
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
-            <BtnPrimary href={PRICE_HREF}>Get your price</BtnPrimary>
+            <BtnPrimary href={MARKETS[market].priceHref}>Get your price</BtnPrimary>
             <BtnGhost href="/aeroseal-duct-sealing-dallas">How Aeroseal works</BtnGhost>
           </div>
         </div>
