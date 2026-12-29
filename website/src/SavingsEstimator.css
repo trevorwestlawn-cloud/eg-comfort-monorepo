@@ -49,3 +49,5 @@
 .est table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
 .est th, .est td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
 .est thead th { color: #94a3b8; font-weight: 600; font-size: 13px; }
+.est .est-skip { margin: 0 0 4px; font-size: 15px; color: #94a3b8; }
+.est .est-skip a { color: #38bdf8; font-weight: 700; display: inline-block; padding: 8px 0; }

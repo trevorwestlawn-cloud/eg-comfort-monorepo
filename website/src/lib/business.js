@@ -11,6 +11,13 @@ export const PHONE_TEL = "+14698636262";
 export const PHONE_NV_DISPLAY = "(702) 659-2941";
 export const PHONE_NV_TEL = "+17026592941";
 
+// Text-message links. Both lines take and answer texts (owner, Dec 2026). The
+// sms: number is always the tel number, so set-phone.mjs changes both at once.
+// No message body: plain sms:+1XXXXXXXXXX opens a new text on iOS and Android.
+export const smsHref = (tel) => `sms:${tel}`;
+export const PHONE_SMS = smsHref(PHONE_TEL);
+export const PHONE_NV_SMS = smsHref(PHONE_NV_TEL);
+
 // Optional Nevada license line for the Nevada footers. The owner decided
 // (Dec 2026) that no Nevada license is needed for this work, so these stay
 // empty and no line shows; fill all three in to display one.

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { estimateSavings, ductCondition, rangeText, spendText, coversText, summaryText, DISCLAIMER } from "./lib/savings.js";
 import { AC_SYSTEM_CHOICES } from "./lib/leadForm.js";
+import { browserMarket, calcPriceHref } from "./lib/market.js";
 
 // The calculator on /savings-estimate. Visitors type their numbers in; all
 // math runs in the browser and nothing is sent or stored.
@@ -82,7 +83,7 @@ function BillForm({ fuel, form, setForm }) {
   );
 }
 
-function Result({ result, systems }) {
+function Result({ result, systems, market }) {
   const [copied, setCopied] = useState("");
   const copy = async () => {
     try { await navigator.clipboard.writeText(summaryText(result)); setCopied("Copied"); }
@@ -104,7 +105,6 @@ function Result({ result, systems }) {
       </section>
     );
   }
-  const n = systems ? (systems === "5+" ? "5" : systems) : "";
   return (
     <section className="card est-stack est-result" aria-live="polite">
       <h2>What {coversText(result)} costs you now</h2>
@@ -126,7 +126,7 @@ function Result({ result, systems }) {
       {result.notes.length > 0 && <ul>{result.notes.map((x) => <li key={x}>{x}</li>)}</ul>}
       <p className="muted">{DISCLAIMER}</p>
       <div className="row">
-        <a className="btn btn-p" href={n ? `/?systems=${n}#price` : "/#price"}>Get your price</a>
+        <a className="btn btn-p" href={calcPriceHref(market, systems)} data-track-loc="savings_result">Get your price</a>
         <button type="button" className="btn btn-g" onClick={copy}>Copy this estimate</button>
         <span role="status">{copied}</span>
       </div>
@@ -135,6 +135,10 @@ function Result({ result, systems }) {
 }
 
 export default function SavingsEstimator() {
+  // Where "Get your price" goes: the visitor's market (?market=, a visit from
+  // /las-vegas, the saved location; Texas by default), with their system count.
+  // This page renders in the browser only, so it's read once up front.
+  const [market] = useState(browserMarket);
   const [home, setHome] = useState(EMPTY_HOME);
   const [plan, setPlan] = useState(EMPTY_PLAN);
   const [electric, setElectric] = useState(() => emptyBill("electric"));
@@ -157,6 +161,7 @@ export default function SavingsEstimator() {
 
   return (
     <div className="est">
+      <p className="est-skip" data-track-loc="savings_skip">Skip ahead: <a href={calcPriceHref(market, home.systems)}>Get your price</a></p>
       <section className="card est-stack">
         <h2>1. Your system</h2>
         <div className="est-grid">
@@ -187,7 +192,7 @@ export default function SavingsEstimator() {
       </section>
 
       {!home.heating && (bills.electric || toService(gas)) && <p className="est-warn" role="status">Choose how your home is heated to see your estimate.</p>}
-      {result && <Result result={result} systems={home.systems} />}
+      {result && <Result result={result} systems={home.systems} market={market} />}
       <p><button type="button" className="linkish" onClick={reset}>Clear everything and start over</button></p>
     </div>
   );

@@ -5,7 +5,7 @@
 // The static pages in public/ carry the same links (generated header/footer);
 // keep both in step (scripts/static-pages.mjs reads this file; npm test fails
 // when public/ is out of date: run `npm run pages`).
-import { PHONE_DISPLAY, PHONE_TEL, PHONE_NV_DISPLAY, PHONE_NV_TEL } from "./business.js";
+import { PHONE_DISPLAY, PHONE_TEL, PHONE_NV_DISPLAY, PHONE_NV_TEL, PHONE_SMS, PHONE_NV_SMS } from "./business.js";
 
 // LAUNCH GATE for Nevada. The one switch for the whole site (React pages and,
 // through scripts/static-pages.mjs, the static pages, sitemap.xml and llms.txt).
@@ -43,6 +43,7 @@ export const MARKETS = {
     priceHref: "/#price",
     phoneDisplay: PHONE_DISPLAY,
     phoneTel: PHONE_TEL,
+    phoneSms: PHONE_SMS,
     // Example number in the lead form's phone field (local area code).
     phonePlaceholder: "(469) 555-0100",
     nav: TX_NAV,
@@ -59,6 +60,7 @@ export const MARKETS = {
     priceHref: "/las-vegas#price",
     phoneDisplay: PHONE_NV_DISPLAY,
     phoneTel: PHONE_NV_TEL,
+    phoneSms: PHONE_NV_SMS,
     phonePlaceholder: "(702) 555-0100",
     // The Aeroseal page is Texas-titled, so "How it works" points at the
     // Nevada page's own section. Results goes to the Nevada page's own proof
@@ -107,6 +109,42 @@ export function priceUrl(mk, { systems, zip } = {}) {
   const qs = q.toString();
   return `${marketOf(mk) === "NV" ? "/las-vegas" : "/"}${qs ? `?${qs}` : ""}#price`;
 }
+// The market a visitor is shopping in, for pages both markets reach (the
+// Savings Estimate and the Home Efficiency Score): ?market=nv|tx first, then
+// a visit straight from a /las-vegas page (same-site referrer), then the saved
+// location (localStorage egc_market), else Texas. Never redirects anyone; it
+// only picks where "Get your price" goes.
+export function visitorMarket({ search = "", referrer = "", stored = null, origin = "" } = {}) {
+  const q = String(new URLSearchParams(search).get("market") || "").toUpperCase();
+  if (q === "NV" || q === "TX") return q;
+  try {
+    if (referrer) {
+      const r = new URL(referrer);
+      if ((!origin || r.origin === origin) && /^\/las-vegas(\/|$)/.test(r.pathname)) return "NV";
+    }
+  } catch { /* not a URL */ }
+  return stored === "NV" ? "NV" : "TX";
+}
+// visitorMarket() for the page the browser is on ("TX" outside a browser).
+export function browserMarket() {
+  if (typeof window === "undefined") return "TX";
+  let stored = null;
+  try { stored = window.localStorage.getItem(LOCATION_STORAGE_KEY); } catch { stored = null; }
+  return visitorMarket({ search: window.location.search, referrer: document.referrer, stored, origin: window.location.origin });
+}
+// "Get your price" from a calculator: the market's price check, with the
+// system count when the visitor gave one ("5+" -> 5).
+export const calcPriceHref = (mk, systems) => priceUrl(mk, { systems: systems === "5+" ? 5 : systems || undefined });
+
+// The CTA line at the end of some FAQ answers (both markets, React and static
+// pages): the lead-in, then "Get your price" and call or text. Keys go on the
+// FAQ entries (cta: "price" | "start" | "fit").
+export const FAQ_CTA = {
+  price: "See yours in seconds:",
+  start: "Ready to start?",
+  fit: "Not sure it fits your home? Send photos and we'll tell you on the call.",
+};
+
 // The selector's button on /locations itself, where no one location is current.
 export const ALL_LOCATIONS = { key: "ALL", name: "All locations", short: "Locations" };
 export const SAME_PRICE_LINE = "Same price in both: $3,250 for the first AC system, $500 for each additional.";
